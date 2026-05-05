@@ -1,0 +1,189 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vet_pathoai}
+      POSTGRES_USER: ${POSTGRES_USER:-vet_pathoai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vet_pathoai} -d ${POSTGRES_DB:-vet_pathoai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - rabbitmq_data_prod:/var/lib/rabbitmq
+
+  migrate:
+    build:
+      context: .
+      target: api
+    environment:
+      APP_ENV: production
+      AUTH_MODE: entra
+      STORE_DRIVER: postgres
+      DATABASE_URL: ${DATABASE_URL}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      ENTRA_ISSUER: ${ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:-}
+      DEV_AUTH_ENABLED: "false"
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: ${RABBITMQ_URL}
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  seed:
+    build:
+      context: .
+      target: api
+    environment:
+      APP_ENV: production
+      AUTH_MODE: entra
+      STORE_DRIVER: postgres
+      DATABASE_URL: ${DATABASE_URL}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      ENTRA_ISSUER: ${ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:-}
+      DEV_AUTH_ENABLED: "false"
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: ${RABBITMQ_URL}
+    command: ["npm", "run", "db:seed"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      PORT: 3001
+      AUTH_MODE: ${AUTH_MODE:-entra}
+      STORE_DRIVER: postgres
+      DATABASE_URL: ${DATABASE_URL}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      ENTRA_ISSUER: ${ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:-}
+      DEV_AUTH_ENABLED: "false"
+      OBJECT_STORAGE_ROOT: /app/var/object-storage
+      MAX_UPLOAD_FILE_COUNT: ${MAX_UPLOAD_FILE_COUNT:-100}
+      MAX_UPLOAD_FILE_SIZE_BYTES: ${MAX_UPLOAD_FILE_SIZE_BYTES:-10485760}
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      QUEUE_EXCHANGE_NAME: prediction.tasks.exchange
+      QUEUE_MAIN_NAME: prediction.task.created
+      QUEUE_RETRY_NAME: prediction.task.retry
+      QUEUE_DLQ_NAME: prediction.task.dlq
+      QUEUE_MAIN_ROUTING_KEY: prediction.task.created
+      QUEUE_RETRY_ROUTING_KEY: prediction.task.retry
+      QUEUE_DLQ_ROUTING_KEY: prediction.task.dlq
+      QUEUE_RETRY_LIMIT: ${QUEUE_RETRY_LIMIT:-3}
+      QUEUE_RETRY_DELAY_MS: ${QUEUE_RETRY_DELAY_MS:-5000}
+      QUEUE_PUBLISH_BATCH_SIZE: ${QUEUE_PUBLISH_BATCH_SIZE:-100}
+    expose:
+      - "3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    volumes:
+      - shared_storage_prod:/app/var/object-storage
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      AUTH_MODE: ${AUTH_MODE:-entra}
+      STORE_DRIVER: postgres
+      DATABASE_URL: ${DATABASE_URL}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      ENTRA_ISSUER: ${ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:-}
+      DEV_AUTH_ENABLED: "false"
+      OBJECT_STORAGE_ROOT: /app/var/object-storage
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      QUEUE_EXCHANGE_NAME: prediction.tasks.exchange
+      QUEUE_MAIN_NAME: prediction.task.created
+      QUEUE_RETRY_NAME: prediction.task.retry
+      QUEUE_DLQ_NAME: prediction.task.dlq
+      QUEUE_MAIN_ROUTING_KEY: prediction.task.created
+      QUEUE_RETRY_ROUTING_KEY: prediction.task.retry
+      QUEUE_DLQ_ROUTING_KEY: prediction.task.dlq
+      QUEUE_RETRY_LIMIT: ${QUEUE_RETRY_LIMIT:-3}
+      QUEUE_RETRY_DELAY_MS: ${QUEUE_RETRY_DELAY_MS:-5000}
+      QUEUE_PUBLISH_BATCH_SIZE: ${QUEUE_PUBLISH_BATCH_SIZE:-100}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    volumes:
+      - shared_storage_prod:/app/var/object-storage
+
+  web:
+    build:
+      context: ./${FRONTEND_CONTEXT:-Frontend/web}
+      dockerfile: Dockerfile
+      args:
+        VITE_ENABLE_MOCK_AUTH: "false"
+        VITE_DEFAULT_TENANT_ID: ${VITE_DEFAULT_TENANT_ID:-}
+        VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
+        VITE_AZURE_AUTHORITY: ${VITE_AZURE_AUTHORITY:-}
+        VITE_AZURE_REDIRECT_URI: ${VITE_AZURE_REDIRECT_URI:-}
+        VITE_AZURE_POST_LOGOUT_REDIRECT_URI: ${VITE_AZURE_POST_LOGOUT_REDIRECT_URI:-}
+        VITE_API_SCOPES: ${VITE_API_SCOPES:-}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT_PUBLISH:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres_data_prod:
+  rabbitmq_data_prod:
+  shared_storage_prod:

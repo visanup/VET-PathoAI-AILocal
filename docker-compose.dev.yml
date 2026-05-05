@@ -1,0 +1,195 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vet-pathoai-postgres-dev
+    environment:
+      POSTGRES_DB: vet_pathoai
+      POSTGRES_USER: vet_pathoai
+      POSTGRES_PASSWORD: vet_pathoai
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vet_pathoai -d vet_pathoai"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: vet-pathoai-rabbitmq-dev
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    build:
+      context: .
+      target: api
+    environment:
+      APP_ENV: local-dev
+      AUTH_MODE: dev
+      DEV_AUTH_ENABLED: "true"
+      STORE_DRIVER: postgres
+      DATABASE_URL: postgres://vet_pathoai:vet_pathoai@postgres:5432/vet_pathoai
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  seed:
+    build:
+      context: .
+      target: api
+    environment:
+      APP_ENV: local-dev
+      AUTH_MODE: dev
+      DEV_AUTH_ENABLED: "true"
+      STORE_DRIVER: postgres
+      DATABASE_URL: postgres://vet_pathoai:vet_pathoai@postgres:5432/vet_pathoai
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    command: ["npm", "run", "db:seed"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      APP_ENV: local-dev
+      PORT: 3001
+      AUTH_MODE: dev
+      DEV_AUTH_ENABLED: "true"
+      DEV_USER_SUB: dev-user
+      DEV_USER_NAME: Local Developer
+      DEV_USER_ROLE: admin
+      STORE_DRIVER: postgres
+      DATABASE_URL: postgres://vet_pathoai:vet_pathoai@postgres:5432/vet_pathoai
+      OBJECT_STORAGE_ROOT: /app/var/object-storage
+      DEV_STORE_FILE: /app/var/dev-store/state.json
+      MAX_UPLOAD_FILE_COUNT: 100
+      MAX_UPLOAD_FILE_SIZE_BYTES: 10485760
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      QUEUE_EXCHANGE_NAME: prediction.tasks.exchange
+      QUEUE_MAIN_NAME: prediction.task.created
+      QUEUE_RETRY_NAME: prediction.task.retry
+      QUEUE_DLQ_NAME: prediction.task.dlq
+      QUEUE_MAIN_ROUTING_KEY: prediction.task.created
+      QUEUE_RETRY_ROUTING_KEY: prediction.task.retry
+      QUEUE_DLQ_ROUTING_KEY: prediction.task.dlq
+      QUEUE_RETRY_LIMIT: 3
+      QUEUE_RETRY_DELAY_MS: 5000
+      QUEUE_PUBLISH_BATCH_SIZE: 100
+    command: ["node", "${BACKEND_API_ENTRY:-Backend/api/src/server.js}"]
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - .:/app
+      - api_node_modules:/app/node_modules
+      - shared_storage:/app/var/object-storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      APP_ENV: local-dev
+      AUTH_MODE: dev
+      DEV_AUTH_ENABLED: "true"
+      STORE_DRIVER: postgres
+      DATABASE_URL: postgres://vet_pathoai:vet_pathoai@postgres:5432/vet_pathoai
+      OBJECT_STORAGE_ROOT: /app/var/object-storage
+      DEV_STORE_FILE: /app/var/dev-store/state.json
+      QUEUE_DRIVER: rabbitmq
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      QUEUE_EXCHANGE_NAME: prediction.tasks.exchange
+      QUEUE_MAIN_NAME: prediction.task.created
+      QUEUE_RETRY_NAME: prediction.task.retry
+      QUEUE_DLQ_NAME: prediction.task.dlq
+      QUEUE_MAIN_ROUTING_KEY: prediction.task.created
+      QUEUE_RETRY_ROUTING_KEY: prediction.task.retry
+      QUEUE_DLQ_ROUTING_KEY: prediction.task.dlq
+      QUEUE_RETRY_LIMIT: 3
+      QUEUE_RETRY_DELAY_MS: 5000
+      QUEUE_PUBLISH_BATCH_SIZE: 100
+    command: ["node", "${BACKEND_WORKER_ENTRY:-Backend/workers/inference/src/server.js}"]
+    restart: unless-stopped
+    volumes:
+      - .:/app
+      - worker_node_modules:/app/node_modules
+      - shared_storage:/app/var/object-storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./${FRONTEND_CONTEXT:-Frontend/web}
+      dockerfile: Dockerfile
+      target: dev
+    environment:
+      VITE_DEV_PROXY_TARGET: ${VITE_DEV_PROXY_TARGET:-http://api:3001}
+      VITE_ENABLE_MOCK_AUTH: ${VITE_ENABLE_MOCK_AUTH:-true}
+      VITE_DEFAULT_TENANT_ID: ${VITE_DEFAULT_TENANT_ID:-tenant-01}
+      VITE_MOCK_NAME: ${VITE_MOCK_NAME:-Local Developer}
+      VITE_MOCK_EMAIL: ${VITE_MOCK_EMAIL:-dev.pathologist@vet-patho.ai}
+      VITE_MOCK_TENANT_ID: ${VITE_MOCK_TENANT_ID:-tenant-01}
+      VITE_MOCK_ROLES: ${VITE_MOCK_ROLES:-admin}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT_PUBLISH:-5173}:5173"
+    volumes:
+      - ./${FRONTEND_CONTEXT:-Frontend/web}:/app
+      - web_node_modules:/app/node_modules
+    command:
+      - /bin/sh
+      - -c
+      - >
+        if [ ! -x node_modules/.bin/vite ]; then npm ci; fi &&
+        npm run dev -- --host 0.0.0.0 --port 5173
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres_data:
+  api_node_modules:
+  worker_node_modules:
+  web_node_modules:
+  shared_storage:

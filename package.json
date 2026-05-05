@@ -1,0 +1,27 @@
+{
+  "name": "vet-pathoai-ailocal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "amqplib": "^0.10.5",
+    "pg": "^8.13.1"
+  },
+  "scripts": {
+    "start:api": "node Backend/api/src/server.js",
+    "start:web": "node Frontend/web/server.js",
+    "start:worker": "node Backend/workers/inference/src/server.js",
+    "docker:dev:up": "docker compose -f docker-compose.dev.yml --env-file .env.docker.dev up -d --build",
+    "docker:dev:down": "docker compose -f docker-compose.dev.yml --env-file .env.docker.dev down",
+    "docker:prod:up": "docker compose -f docker-compose.prod.yml --env-file .env.docker.prod up -d --build",
+    "docker:prod:down": "docker compose -f docker-compose.prod.yml --env-file .env.docker.prod down",
+    "check:api": "node --check Backend/api/src/server.js",
+    "check:web": "node --check Frontend/web/server.js",
+    "check:worker": "node --check Backend/workers/inference/src/server.js",
+    "db:migrate": "node Backend/scripts/migrate.js up",
+    "db:seed": "node Backend/scripts/migrate.js seed",
+    "db:rollback": "node Backend/scripts/migrate.js down",
+    "test": "node --test --experimental-test-isolation=none test/config.test.js test/auth.test.js test/api-file-store.test.js test/api-postgres.test.js test/queue-rabbitmq.test.js test/inference-worker.test.js test/web-ui-helpers.test.js test/web-server.test.js",
+    "test:entra-smoke": "node Backend/scripts/entra-smoke.js"
+  }
+}

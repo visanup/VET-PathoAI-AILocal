@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+.gitignore
+Dockerfile*
+docker-compose*
+.env
+*.log
+dist
+build
+coverage
+.playwright

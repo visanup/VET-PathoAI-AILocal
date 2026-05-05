@@ -1,0 +1,132 @@
+{
+  "hash": "d501b10a",
+  "configHash": "fef1ab16",
+  "lockfileHash": "c530fa96",
+  "browserHash": "7501533e",
+  "optimized": {
+    "@azure/msal-browser": {
+      "src": "../../node_modules/@azure/msal-browser/dist/index.mjs",
+      "file": "@azure_msal-browser.js",
+      "fileHash": "e6c4ff1a",
+      "needsInterop": false
+    },
+    "@azure/msal-react": {
+      "src": "../../node_modules/@azure/msal-react/dist/index.js",
+      "file": "@azure_msal-react.js",
+      "fileHash": "e82e29b1",
+      "needsInterop": false
+    },
+    "@mui/material": {
+      "src": "../../node_modules/@mui/material/esm/index.js",
+      "file": "@mui_material.js",
+      "fileHash": "53121ea0",
+      "needsInterop": false
+    },
+    "@mui/material/CssBaseline": {
+      "src": "../../node_modules/@mui/material/esm/CssBaseline/index.js",
+      "file": "@mui_material_CssBaseline.js",
+      "fileHash": "6e83e4b7",
+      "needsInterop": false
+    },
+    "@mui/material/styles": {
+      "src": "../../node_modules/@mui/material/esm/styles/index.js",
+      "file": "@mui_material_styles.js",
+      "fileHash": "88eec3a6",
+      "needsInterop": false
+    },
+    "axios": {
+      "src": "../../node_modules/axios/index.js",
+      "file": "axios.js",
+      "fileHash": "3cebaa19",
+      "needsInterop": false
+    },
+    "lucide-react": {
+      "src": "../../node_modules/lucide-react/dist/esm/lucide-react.js",
+      "file": "lucide-react.js",
+      "fileHash": "d7e60a28",
+      "needsInterop": false
+    },
+    "react-dom": {
+      "src": "../../node_modules/react-dom/index.js",
+      "file": "react-dom.js",
+      "fileHash": "cd7a6477",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "8009c914",
+      "needsInterop": true
+    },
+    "react-dropzone": {
+      "src": "../../node_modules/react-dropzone/dist/es/index.js",
+      "file": "react-dropzone.js",
+      "fileHash": "720f5cb4",
+      "needsInterop": false
+    },
+    "react-router-dom": {
+      "src": "../../node_modules/react-router-dom/dist/index.mjs",
+      "file": "react-router-dom.js",
+      "fileHash": "92ef3da7",
+      "needsInterop": false
+    },
+    "react": {
+      "src": "../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "c1e052ac",
+      "needsInterop": true
+    },
+    "react/jsx-dev-runtime": {
+      "src": "../../node_modules/react/jsx-dev-runtime.js",
+      "file": "react_jsx-dev-runtime.js",
+      "fileHash": "be55d468",
+      "needsInterop": true
+    },
+    "react/jsx-runtime": {
+      "src": "../../node_modules/react/jsx-runtime.js",
+      "file": "react_jsx-runtime.js",
+      "fileHash": "8662e78b",
+      "needsInterop": true
+    },
+    "recharts": {
+      "src": "../../node_modules/recharts/es6/index.js",
+      "file": "recharts.js",
+      "fileHash": "979e7e8b",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "BrowserPerformanceMeasurement-BQlq-cGB": {
+      "file": "BrowserPerformanceMeasurement-BQlq-cGB.js",
+      "isDynamicEntry": false
+    },
+    "CssBaseline-B4w0NdzJ": {
+      "file": "CssBaseline-B4w0NdzJ.js",
+      "isDynamicEntry": false
+    },
+    "chunk-BoAXSpZd": {
+      "file": "chunk-BoAXSpZd.js",
+      "isDynamicEntry": false
+    },
+    "clsx-C_FX9VoV": {
+      "file": "clsx-C_FX9VoV.js",
+      "isDynamicEntry": false
+    },
+    "dist-CGQ_cvCA": {
+      "file": "dist-CGQ_cvCA.js",
+      "isDynamicEntry": false
+    },
+    "prop-types-Cp4jmpFC": {
+      "file": "prop-types-Cp4jmpFC.js",
+      "isDynamicEntry": false
+    },
+    "styled-CVMm82D7": {
+      "file": "styled-CVMm82D7.js",
+      "isDynamicEntry": false
+    },
+    "styles-D9-6VOlY": {
+      "file": "styles-D9-6VOlY.js",
+      "isDynamicEntry": false
+    }
+  }
+}
